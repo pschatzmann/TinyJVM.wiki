@@ -16,16 +16,26 @@ name from C++ (the `findClass` and `invokeStatic` calls in `src/`) are not follo
 `java tools/Tools.java sketches`. Adding the regex or stream classes to the list would embed about 700 classes into
 every sketch, so it should be a per-sketch decision, or the list should be generated from what each program uses.
 
-## Class data from the SD card
+## Class data and jars from the SD card
 
-A large program can keep its classes on an SD card and load them with `FileClassSource`, instead of
-embedding them. `java tools/Tools.java sketches` already writes the class tree of each sketch (`build/classes`), which
-can be copied to the card as it is.
+A large program can keep its classes and jars on an SD card and load them with `FileClassSource` and `JarLoader`,
+instead of embedding them; this runs on an ESP32-S3 (see [Tests](Tests)). `java tools/Tools.java sketches` already
+writes the class tree of each sketch (`build/classes`), which can be copied to the card as it is. Still to do: a
+per-sketch build option that leaves the classes or the dependency jars out of the firmware and loads them from the
+card, and a way to copy them to the card without taking it out of the board.
 
-## Dependency jars on devices
+## Memory of large programs
 
-A dependency jar is embedded like the library classes. A per-sketch option to load the jar's classes from the
-card, or a device class-path mechanism, would avoid the flash cost.
+Class metadata is most of the memory of a program with many classes (see [Memory](Memory)). Two steps have been
+taken (16-byte constant pool entries, and the strings once per VM). Log4j Core with a properties file
+(`Log4jPropertiesTest`, about 8.5 MB) is still more than the 8 MB of PSRAM of an ESP32-S3. Next steps:
+
+- A build option to drop the line tables (0.24 MB for Jackson databind); stack traces would have no line numbers.
+- Smaller method records (68 bytes each in a 32-bit build): move the fields that few methods use (annotations,
+  signatures, the native binding) out of the record.
+- The C stack: the loop task of the ESP32 has 8 KB, and the Log4j Core tests need 7.5 KB of it. The rest of the
+  stack use is before any nesting (the VM's setup and the class loading path), which could be made smaller, or the
+  VM could run on a task with a larger stack.
 
 ## Library gaps
 
@@ -37,10 +47,13 @@ card, or a device class-path mechanism, would avoid the flash cost.
 
 ## Build and test
 
-- The desktop GUI (`tjvm_ui`, option `TJVM_UI_DESKTOP`, off by default) has not been built here: it needs a TinyGPU
-  checkout (`TJVM_TGPU_DIR`).
-- Hardware: the sketches compile for the boards in [Build and flash](Build-and-flash), but the ESP32 (WiFi, PSRAM),
-  RP2040 and flashing paths have not been run on a board. The host tests do not cover board behavior.
+- Hardware: the examples, the host test programs and the jar tests run on an ESP32-S3 with PSRAM (see [Tests](Tests)).
+  Not run on a board yet: the network client side (connect, DNS, TLS) and the network tests (they need the board
+  to join WiFi first), the Arduino network backend, the time zone data (`TJVM_WITH_TZDB`), the Maven class source,
+  audio output and devices on I2C or SPI, and the other boards (RP2040, RP2350, nRF52, SAMD, an ESP32 without PSRAM).
+  The sketches compile for the boards in [Build and flash](Build-and-flash).
+- `src/tinyjvm/Tls.h` keeps its connections in a static table, shared by all VMs; whether a connection a program
+  leaves open is released with its VM has not been checked.
 
 ## Newer class-file versions (Java 17 and 21)
 

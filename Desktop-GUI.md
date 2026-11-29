@@ -1,44 +1,113 @@
 `tinyjvm.gui` is a small widget toolkit written in Java. The widgets, their layout, their state and their
-events are Java (`lib/java/tinyjvm/gui`). The C++ side is a thin device layer, split into these parts:
+events are Java (`lib/java/tinyjvm/gui`). The C++ side is a thin device layer. The same sketch runs on the
+desktop (an SDL window) and on an ESP32-S3 with a touch display; only the board declaration differs.
 
 | Part | Where | What it does |
 |------|-------|--------------|
-| Sketch | `examples/UiDemo/UiDemo.ino` | Chooses the board and the device (SDL on the desktop, TinyGPU on the ESP32-S3), and the class directory. Contains no GUI logic. |
+| Sketch | `examples/UiDemo/UiDemo.ino` | Declares the board, mounts the microSD card on the device, and runs the Java program. Contains no GUI logic. |
 | Natives | `src/tinyjvm/gui/CanvasNatives.h` | Binds the natives of `tinyjvm/gui/Canvas` to the device and runs the Java main class (`runCanvasMain`). |
 | Device interface | `src/tinyjvm/gui/CanvasDevice.h` | The abstract drawing, text, clip, present, event and touch calls. |
 | Devices | `src/tinyjvm/gui/SdlCanvas.h`, `src/tinyjvm/gui/TinyGpuCanvas.h` | The implementations. They use TinyGPU and TinyFonts, and convert colours to the display's format. |
-| File access | `src/tinyjvm/HostFS.h` | Host compatibility layer for reading class files from a directory, with the Arduino file shape. |
+| Platform device | `src/tinyjvm/gui/PlatformCanvas.h` | `PlatformCanvas`: `TinyGpuCanvas` on the ESP32, `SdlCanvas` on the desktop, and `programEnded(rc)` (the desktop process exits). |
+| WiFi | `src/tinyjvm/gui/WifiNatives.h` | `bindWifi`: the natives of `DeviceWifi` over the board's `WiFi` class. |
 
 The device draws with the values Java gives it and reports the touch and the raw input events. It has no
 widget logic.
 
-Build and run the demo (an SDL window; needs TinyGPU, which CMake fetches unless `TJVM_TGPU_DIR` names a local
-checkout, and a local TinyFonts checkout):
+## The sketch
 
-```sh
-cmake -S . -B build -DTJVM_UI_DESKTOP=ON -DTJVM_TGPU_DIR=/path/TinyGPU -DTJVM_TINYFONTS_DIR=/path/TinyFonts
-cmake --build build --target tjvm_ui
-javac --release 8 -cp build/test/classes -d build/test/classes examples/UiDemo/Showcase4.java
-TJVM_CLASSES=build/test/classes TJVM_MAIN=Showcase4 build/examples/UiDemo/tjvm_ui
+```cpp
+#if defined(ESP32)
+tinygpu::LCDBoardESP32S3_2_8Display board;   // the Hosyond 2.8" ESP32-S3 display, 240x320
+#else
+tinygpu::LCDBoardDesktopSDL board(240, 320);  // an SDL window of the same size
+#endif
+PlatformCanvas canvas(board);                 // the size of the board
+TinyJVM::ArrayClassSource classes(kClassTable, kClassCount);
+
+void setup() {
+  Serial.begin(115200);
+  TinyJVM::logging::setSink(TinyJVM::logging::serialSink);
+  ...
+  int rc = tinyjvm_gui::runCanvasMain(classes, canvas, "Launcher", tinyjvm_gui::bindWifi);
+  tinyjvm_gui::programEnded(rc);
+}
 ```
 
-The demos are in `examples/UiDemo`: `Demo` (a label, a button and a switch), `Showcase` to
-`Showcase3` (the widgets on one screen, with tabs, a dialog, a menu and a tooltip) and `Showcase4` (the text
-inputs and the on-screen keyboard).
+The classes are embedded (`JavaClasses.h`), as in the other sketches: every Java source of `examples/UiDemo` is an
+entry point, so all the demos are in the firmware. `runCanvasMain` takes an optional function that binds more
+natives before the program runs; `bindWifi` adds the WiFi natives, and a sketch without it does not link the WiFi
+library. On the device the microSD card is mounted at `/sd` and `java.io` reads it through `PosixFileSystem`.
+
+On the desktop the sketch runs on the [Arduino-Emulator](https://github.com/pschatzmann/Arduino-Emulator), which
+supplies `main()`, `Serial` and the Arduino API, so the code is the same. `TJVM_MAIN` (an environment variable)
+starts one demo directly instead of the launcher.
+
+## Building
+
+Desktop (an SDL window; needs SDL2, a JDK, TinyGPU and the Arduino-Emulator, which CMake fetches unless
+`TJVM_TGPU_DIR` and `TJVM_EMULATOR_DIR` name local checkouts, and a local TinyFonts checkout):
+
+```sh
+cmake -S . -B build-ui -DTJVM_UI_DESKTOP=ON -DTJVM_TGPU_DIR=/path/TinyGPU -DTJVM_TINYFONTS_DIR=/path/TinyFonts \
+      [-DTJVM_EMULATOR_DIR=/path/Arduino-Emulator]
+cmake --build build-ui --target tjvm_ui
+build-ui/examples/UiDemo/tjvm_ui                       # the launcher
+TJVM_MAIN=Showcase4 build-ui/examples/UiDemo/tjvm_ui   # one demo
+```
+
+The build compiles the demos and the class library and embeds the classes they reach (`Tools embed-app`).
+
+ESP32-S3 (needs PSRAM and a 3 MB application partition; the firmware is about 1.9 MB):
+
+```sh
+java tools/Tools.java sketches UiDemo \
+  --compile esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M,PartitionScheme=huge_app --upload /dev/ttyACM0
+```
+
+## The demos
+
+`Launcher` is the menu: a button per demo, and a home button (×) in the top right corner of each demo to come back.
+`Gui.run(root)` called while the frame loop runs (from a click handler) replaces the screen and returns, so a
+demo's `main()` works both from the launcher and on its own. `Gui.show(root)` switches the screen directly.
+
+| Demo | What it shows |
+|------|---------------|
+| `Demo` | a label, a button and a switch |
+| `Showcase` to `Showcase3` | the widgets on one screen, with tabs, a dialog, a menu and a tooltip |
+| `Showcase4` | the text inputs and the on-screen keyboard |
+| `WifiDemo` | the WiFi login page |
+| `FileDemo` | the file dialog |
 
 Widgets: Button, Label, Switch, Checkbox, RadioButton with RadioGroup, Slider, Divider, Card,
 LinearProgressIndicator, CircularProgressIndicator, Badge, Chip, AppBar, FloatingActionButton, ListItem,
 SegmentedButton, TabBar, Snackbar, Dialog, IconButton, NavigationBar, LineChart, Banner, Tooltip, Menu,
-SliderRow, SwitchRow, RadioRow, Drawer, BottomSheet, MediaCard, Carousel, TextField, TextArea, SearchBar.
+SliderRow, SwitchRow, RadioRow, Drawer, BottomSheet, MediaCard, Carousel, TextField, TextArea, SearchBar, Keyboard,
+FileDialog, WifiLoginPage.
 
-Wi-Fi login (`WifiDemo`): `WifiLoginPage` with a `WifiControl` interface and `SimulatedWifi` (the password of
-secured networks is `demo`). It scans, lists the networks in a pop-up, connects and shows the state. On the
-device, a `WifiControl` over the board's WiFi would replace `SimulatedWifi`.
+- **Keyboard**: three layouts. Letters with `shift` (one capital) and `?123`; the digits and common symbols with
+  `#+=`; the other symbols. `ABC` goes back to the letters. Together they have every printable ASCII character.
+- **Menu**: an item can have an icon at its right end (`Menu.Icon`, for example `WifiSignalIcon` and
+  `RefreshIcon`), and `addAction` adds an item that keeps the menu open.
+- **FileDialog**: the entries of a directory through `java.io.File`, folders first, with their sizes. The list
+  scrolls by dragging; a tap opens a folder or selects a file; Up stops at `setRoot`. The result goes to a
+  `FileDialog.Listener`. `FileDemo` starts on the card (`/sd`) on the device and in the working directory on the
+  desktop.
 
-Wi-Fi page gaps: the page does not scroll a field to the top when the keyboard opens, so the Connect button
-may be under the keyboard (Enter on the keyboard connects); the status line has one colour, so a failed
-connection is not red; the list button uses the menu icon, as there is no chevron icon.
+## WiFi
 
-Known gap: the ESP32 build of the sketch does not load classes yet. Its `setup()` reads the class directory
-from `TJVM_CLASSES`, which does not exist on the device, so the program stops with an error. Loading the
-classes on the device (for example from the embedded class library or from a file system) is still to do.
+`WifiLoginPage` works with a `WifiControl`. `DeviceWifi.create()` returns the board's WiFi (`DeviceWifi`, the
+natives of `bindWifi`) on the ESP32, and a `SimulatedWifi` elsewhere (the password of its secured networks is
+`demo`). The page lists the networks in a pop-up, with the signal strength as bars and a padlock for secured
+networks, connects and shows the state.
+
+`WifiControl` delivers the scan results to a `WifiControl.Listener`: `networkFound` for a new network,
+`networkChanged` when a network's signal changes by a bar, and `scanFinished`. The events are delivered by `poll()`,
+on the program's thread (the page calls it in every frame), because the board's WiFi runs on a task of its own that
+must not call into the VM. While the list is open the page scans continuously (`setContinuousScan`), so the list
+grows as networks are discovered; its first row shows the scan and clears the list and scans again when tapped.
+It shows the 6 strongest networks.
+
+Gaps: the page does not scroll a field to the top when the keyboard opens, so the Connect button may be under the
+keyboard (Enter on the keyboard connects); the status line has one colour, so a failed connection is not red; the
+list button uses the menu icon, as there is no chevron icon.

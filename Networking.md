@@ -71,7 +71,8 @@ The class `ArduinoBackend` needs:
   `SocketOptionsTest`, the NanoHTTPD and httpclient tests), which use real sockets on the host.
 - The Arduino backend is tested by `tjvm_net_arduino` (CTest `net.arduino`): mock `WiFiClient`/`WiFiServer` classes over POSIX
   sockets check a connect, accept, write, read, peer address and close, and the unsupported cases.
-- Not tested: an ESP32, WiFi or Ethernet hardware, and the Arduino classes themselves.
+- On an ESP32-S3 the default backend (lwIP) was run with NanoServer over WiFi: GET and POST requests get their
+  responses. The client side (connect, DNS, TLS) and the Arduino backend have not run on a board.
 
 ## HTTP server (NanoHTTPD)
 

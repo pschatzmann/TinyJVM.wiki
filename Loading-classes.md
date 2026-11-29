@@ -44,6 +44,33 @@ SD:/classes/arduino/Arduino.class
 SD:/classes/Blink.class
 ```
 
+`FileClassSource` reads each class file into one buffer of its own, which grows to the largest class and is then
+reused, so loading a class makes no allocation (and loading hundreds of them does not fragment the heap). The
+buffer is in PSRAM when the board has some. A third argument sizes it up front:
+`FileClassSource<FS> source(fs, "/classes/", 32 * 1024)`. The bytes it returns are valid until its next fetch; the
+VM parses or copies them before that.
+
+On an ESP32 a card mounted with `SD_MMC` (or `SD`) is also in the POSIX file system, under its mount point, so the
+classes can be read through `HostFS` and plain paths. This is how the tests ran on an ESP32-S3, with the class
+library (`bin/classes`, 1,253 classes) copied to `/bin` on the card:
+
+```cpp
+#include <SD_MMC.h>
+#include <TinyJVM.h>
+#include "tinyjvm/HostFS.h"
+
+TinyJVM::VM vm;
+TinyJVM::HostFS libFs("/sd/bin");
+TinyJVM::FileClassSource<TinyJVM::HostFS> lib(libFs, "/", 32 * 1024);
+
+void setup() {
+  SD_MMC.setPins(38, 40, 39, 41, 48, 47);  // the card's pins (here: 4-bit SDIO of the Hosyond 2.8" ESP32-S3)
+  SD_MMC.begin("/sd", false);
+  vm.addClassSource(&lib);
+  ...
+}
+```
+
 The host has the same tree in `bin/classes` (the library) and in
 `examples/<Sketch>/build/classes` (a sketch). The host runner `tjvm_runner` uses `bin/classes` when no
 `--classes` directory is given, so a program in that tree runs without naming it.
@@ -67,6 +94,10 @@ jar.runMain(vm);                                 // Main-Class from META-INF/MAN
   resources of the archive (for example configuration files).
 - `manifestAttribute(key)` and `mainClass()` read the main section of the manifest.
 - The archive must outlive the loader; the loader must outlive the VM.
+- A loader that reads a file closes it when it is destroyed. The file type needs `size()`, `seek(pos)`,
+  `read(buf, n)` and `close()`; a type whose copies share one handle (a `FILE*` wrapper, for example) is closed
+  once, by the loader. On an ESP32 only 5 files can be open on the card by default, so open jars count.
+- The jar tests run on an ESP32-S3 with their jars on the SD card (24 jars, 14.8 MB), read this way.
 - Host builds: `tjvm_runner --jar app.jar --jar-main` runs the Main-Class of a JAR.
 
 ## Maven repositories

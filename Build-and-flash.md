@@ -19,7 +19,9 @@ builds use these classes.
 ## 3. Sketches
 
 Each sketch is a folder under `examples/` with its `.ino` (named like the folder) and its `.java` sources, next to the `.ino`. The
-`.ino` includes `JavaClasses.h`, which the tool generates. Build one sketch, or all of them:
+`.ino` includes `JavaClasses.h`, which the tool generates. Every `.java` file of the folder is an entry point: the tool
+embeds the classes that any of them can reach, so a sketch can carry several programs (UiDemo has seven). Build one
+sketch, or all of them:
 
 ```sh
 java tools/Tools.java sketches HelloJava                 # the class data and the sketch folder only
@@ -78,7 +80,10 @@ Sockets on a board without BSD sockets use the Arduino network classes instead: 
 `-DTJVM_NET_ARDUINO` and register the backend in the sketch (see [Networking](Networking)).
 
 The NanoServer sketch joins a WiFi network on the ESP32. Set `WIFI_SSID` and `WIFI_PASSWORD` in
-`examples/NanoServer/NanoServer.ino`, or pass them as defines.
+`examples/NanoServer/NanoServer.ino`, or pass them as defines (for example
+`--build-property 'compiler.cpp.extra_flags=-DWIFI_SSID="name" -DWIFI_PASSWORD="secret"'` with `arduino-cli`). On an
+ESP32 with PSRAM, build with PSRAM enabled: the class metadata of NanoServer's 560 classes then goes to PSRAM (see
+[Memory](Memory)). Without it, it fills the internal RAM, and WiFi fails with `ESP_ERR_NO_MEM`.
 
 ## Size limits
 
@@ -88,6 +93,12 @@ firmware take the rest (about 2.1 MB in all). Compile it with the `huge_app` sch
 
 ```sh
 java tools/Tools.java sketches NanoServer --compile esp32:esp32:esp32s3:PartitionScheme=huge_app
+```
+
+The tinyjvm.gui demo (`UiDemo`) needs the same scheme and PSRAM:
+
+```sh
+java tools/Tools.java sketches UiDemo --compile esp32:esp32:esp32s3:PSRAM=opi,FlashSize=16M,PartitionScheme=huge_app
 ```
 
 The `huge_app` scheme has no room for over-the-air updates. See [HTTP server](Networking) and
@@ -102,6 +113,15 @@ The `huge_app` scheme has no room for over-the-air updates. See [HTTP server](Ne
 - `class not found` at run time: a library class is reached only by name from the VM's code and is not
   embedded (see [Potential improvements](Potential-improvements)).
 - Upload fails with a permission error on Linux: add your user to the `dialout` group and log in again.
+- Upload fails with "device reports readiness to read but returned no data": another program holds the serial
+  port (an open serial monitor, for example). Close it and upload again.
+- The ESP32 resets with `Stack canary watchpoint triggered (loopTask)`: the 8 KB stack of the loop task is too
+  small for the program. Add `SET_LOOP_TASK_STACK_SIZE(16 * 1024);` to the sketch (see [Memory](Memory)).
+- `OutOfMemoryError`: the program needs more memory than the board has. On an ESP32 build with PSRAM enabled; see
+  [Memory](Memory) for where the memory goes.
+- Files on the SD card cannot be opened after a while on an ESP32: only 5 files can be open at a time by default
+  (the `maxOpenFiles` argument of `SD_MMC.begin` or `SD.begin` raises it). Close the files and jars that are not
+  needed.
 
 ## Layout
 
@@ -115,12 +135,13 @@ src/tinyjvm/VM.h           VM class and ClassBuilder
 src/tinyjvm/Heap.h         object heap and mark-and-sweep GC
 src/tinyjvm/Psram.h        PSRAM arena and hardware backends
 src/tinyjvm/ClassParser.h  .class parser
+src/tinyjvm/StringPool.h   the strings of the loaded classes, once each per VM
 src/tinyjvm/Sources.h      class sources (arrays, callbacks, file systems)
 src/tinyjvm/JarLoader.h    JarLoader: JAR archives as class sources, resources, Main-Class
 src/tinyjvm/Jar.h          ZIP reader and inflate (JAR archives)
 src/tinyjvm/Maven.h        MavenClassSource: classes loaded from a Maven repository
 src/tinyjvm/FileSystem.h   file storage for java.io (installed by the sketch or the host)
-src/tinyjvm/PosixFileSystem.h  FileSystem over the POSIX API (host builds and tests)
+src/tinyjvm/PosixFileSystem.h  FileSystem over the POSIX API (host builds, tests, and the ESP32's VFS), with a working directory
 src/tinyjvm/HostFS.h      host file layer for FileClassSource, with the Arduino file shape
 src/tinyjvm/Hal.h          Arduino hardware for Java (pins, analog, SPI, I2C): core or simulation
 src/tinyjvm/Builtins.h     built-in java.lang, java.io, java.net, reflection and sound natives
@@ -131,7 +152,8 @@ src/tinyjvm/detail/        runtime (loading, linking), interpreter, green thread
 src/tinyjvm/net/          network backends of java.net: BSD sockets (default) or the Arduino classes (TJVM_NET_ARDUINO)
 src/tinyjvm/gui/          desktop and ESP32-S3 device layer for tinyjvm.gui:
                            CanvasNatives.h (natives and run loop), CanvasDevice.h (interface),
-                           SdlCanvas.h and TinyGpuCanvas.h (implementations)
+                           SdlCanvas.h and TinyGpuCanvas.h (implementations), PlatformCanvas.h (the one of
+                           the platform), WifiNatives.h (the board's WiFi for DeviceWifi)
 ```
 
 ### Other directories

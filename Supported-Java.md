@@ -63,8 +63,12 @@ with the source file and line from the class files. `getStackTrace`, `printStack
 frames. `Thread.getThreadGroup` is the group `main`. Shutdown hooks run one after another when the program
 ends (the host runner does this; on a device the sketch never ends). `Throwable.addSuppressed` and `initCause`
 keep their values. `System.setProperty` and `clearProperty` change the properties that `System.getProperty` and
-`getProperties` report. `user.dir` is the working directory of a host build (and `/` on a device without one), so
-`File.getAbsolutePath` resolves relative names. A `PrintStream` made from an `OutputStream` writes to that stream.
+`getProperties` report. `user.dir` is the working directory of the installed `FileSystem`, so
+`File.getAbsolutePath` resolves relative names: the process's on a host build, and `/` on a device unless the sketch
+gives `PosixFileSystem` one (`PosixFileSystem files("/sd")`, or `setWorkingDirectory`). With a working directory,
+relative paths are below it and `java.io.tmpdir` is `<dir>/tmp` (made on first use), so programs that write files in
+their working directory, or temporary files (JUnit's `TemporaryFolder`, for example), work on the card. Without one,
+`java.io.tmpdir` is `/tmp`. The files a program leaves open are closed when its VM is destroyed. A `PrintStream` made from an `OutputStream` writes to that stream.
 
 Not included: `invokedynamic` with other bootstrap methods (`StringConcatFactory`, which javac emits
 for `--release 9` and later, and `altMetafactory`), bytecode verification (classes are trusted once

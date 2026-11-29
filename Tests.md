@@ -82,3 +82,21 @@ directory and loads it through `log4j.configurationFile`.
   reference JVM. `NativeBindingTest.expected` is hand-written because it depends on the C++ binding.
 
 Adding a test is just adding a `.java` file (and optionally its `.expected`); CMake picks it up at configure time.
+
+## On a board
+
+The test programs also ran on an ESP32-S3 (Hosyond 2.8" display, N16R8: 16 MB flash, 8 MB OPI PSRAM), with every
+class loaded from the microSD card: the class library (`bin/classes`, 1,253 classes) in `/bin`, the test classes in
+`/tests` and the library jars (24 jars, 14.8 MB) in `/jars`, read with `FileClassSource` and `JarLoader` (see
+[Loading classes](Loading-classes)). Each program ran on a new VM, in the default configuration (no `.gc`, `.psram`
+or swap variants), with `/sd/work` as the working directory. The output was compared with the `.expected` files.
+
+| Programs | Result |
+|----------|--------|
+| `test/java` | 28 of 31 pass. `ArduinoTest` differs (its expected output is from the host's simulated pins), `SoundLineTest` has no audio output on the board, and `TimeApiTest` needs the time zone data (`TJVM_WITH_TZDB`), which the sketch did not have. |
+| `test/jars` | 28 of 29 pass, including Jackson databind, Log4j Core, Logback, Guava, Gson, JUnit and commons-io. `Log4jPropertiesTest` needs more memory than the board has and ends with `OutOfMemoryError`. |
+| Not run | The network tests (`Net*`, `SocketOptionsTest`, `NanoServerTest`, `HttpClientTest`): the board had no network. `TlsTest` and `StreamInfiniteTest`, which compile only with the class library's sources. |
+
+The whole run takes about 200 s. The free memory is the same after every test (8.29 MB of PSRAM, 301 KB of internal
+RAM), and the C stack of the loop task needed at most 7.5 KB (see [Memory](Memory)). The examples ran on the same
+board too, including NanoServer over WiFi and the tinyjvm.gui demos (see [Desktop GUI](Desktop-GUI)).
