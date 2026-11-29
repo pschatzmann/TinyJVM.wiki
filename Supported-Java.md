@@ -87,6 +87,7 @@ run one at a time on the thread that drives the VM, need no RTOS, and work on ev
   `vm.pumpThreads()` from `loop()` so the other threads run between calls into Java.
 - Not provided yet: daemon threads (every thread is waited for), `ThreadGroup`, uncaught-exception
   handlers and `Thread.State`; `java.util.concurrent` executors, locks and latches are not provided.
+  An uncaught exception that ends a thread is written to the logger (see Quick-start, Diagnostics).
 
 ## Tested libraries
 

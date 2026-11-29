@@ -54,9 +54,37 @@ in [Build and flash](Build-and-flash).
    ```
 
 `vm.runStatic(class, method)` calls a static no-argument method (`setup()`, `loop()`); an uncaught
-exception is printed through the VM's output (the Serial port on a device) and cleared.
+exception is printed through the VM's output (the Serial port on a device) and cleared. An uncaught exception that
+ends another thread is reported to the logger instead (see [Diagnostics](#diagnostics)).
 
 Examples: `examples/HelloJava` (Java blink with the Arduino API), `examples/Sensors` (analog input,
 PWM, I2C and SPI from Java), `examples/PsramHeap` (allocation-heavy Java program that reports the
 heap backend), and `examples/JavaSound` (Java tone played through `javax.sound.sampled` on an
 arduino-audio-tools I2S output).
+
+## Diagnostics
+
+Failures that the Java program does not see as exceptions are reported in two ways.
+
+- **`vm.lastError()`** gives the reason of the last failed class lookup or definition, for example
+  `class not found: com/example/Missing` or `cannot link com/example/B: missing superclass com/example/A`. It is
+  `nullptr` when there is no failure, and each class lookup clears it first. `vm.missingClass()` gives the class
+  that could not be linked.
+- **The logger** (`TinyJVM::logging`, `src/tinyjvm/Log.h`) writes messages for the VM itself: an uncaught exception
+  that ends a thread, an array swap that cannot be read back (the VM stops after it), and similar. The messages go to a
+  sink. On a host build the sink is `stderr`; on an Arduino build there is no sink until the sketch sets one:
+
+  ```cpp
+  void logToSerial(TinyJVM::logging::Level level, const char* text) {
+    Serial.println(text);
+  }
+
+  void setup() {
+    TinyJVM::logging::setSink(logToSerial);
+    // ...
+  }
+  ```
+
+  Only errors are compiled in by default. `TJVM_LOG_LEVEL` in the build flags sets the level: `0` nothing,
+  `1` errors, `2` warnings, `3` info, `4` debug. A message above the level is not formatted. A message is cut to
+  191 bytes.

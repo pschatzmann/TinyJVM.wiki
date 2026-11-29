@@ -3,10 +3,29 @@
 | `ArrayClassSource` | classes compiled into flash (`java tools/Tools.java class2header`) |
 | `FileClassSource<FS>` | `.class` files on SD, LittleFS, SPIFFS (`FS` = your filesystem object) |
 | `CallbackClassSource` | anything else, e.g. an HTTP download |
+| `CombinedClassSource` | several of the sources above as one, in the order they were added |
 | `vm.defineClass(bytes, len)` | raw bytes already in memory |
 | `JarLoader` | a JAR (or ZIP) archive in memory or in a file: its classes, resources and `Main-Class` |
 
 Sources are consulted in order. A class is loaded on first use.
+
+### Combining sources
+
+`CombinedClassSource` groups sources under one name. A class is taken from the first source that holds it, so a
+source added earlier overrides a later one with the same class name. `sourceOf(name)` returns the index of that source
+(its position in the order of `add`), or -1 when no source has the class. It fetches the class to find it, so for a
+`FileClassSource` it reads the whole file. There is no limit on the number of sources.
+
+```cpp
+TinyJVM::ArrayClassSource appClasses(kAppTable, kAppCount);
+TinyJVM::ArrayClassSource libClasses(kClassTable, kClassCount);
+TinyJVM::CombinedClassSource all;
+all.add(&appClasses);   // searched first
+all.add(&libClasses);
+vm.addClassSource(&all);
+```
+
+When no source has a class, `vm.lastError()` says `class not found: NAME`.
 
 ```cpp
 #include <SD.h>
