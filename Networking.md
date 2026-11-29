@@ -96,8 +96,8 @@ ESP32: `java tools/Tools.java sketches NanoServer --compile esp32:esp32:<board>`
 network in `NanoServer.ino` (or define `WIFI_SSID` and `WIFI_PASSWORD` in the build). The sketch
 joins the network in `setup()`, and prints its address on `Serial`.
 
-Size: the server with its classes is about 0.9 MB of class data (558 classes), which fits a 1.3 MB application
-partition. The `Date` header of every response uses `SimpleDateFormat` in GMT, which needs no `java.time`. The
+Size: the server's classes are about 0.9 MB (558 classes). With the WiFi libraries the firmware is about 2.1 MB, so
+the ESP32-S3 build needs the `huge_app` partition scheme (3 MB application), see [Build and flash](Build-and-flash). The `Date` header of every response uses `SimpleDateFormat` in GMT, which needs no `java.time`. The
 socket natives also compile for the ESP32 (lwIP), but the ESP32 build has not been run here.
 
 ## TLS

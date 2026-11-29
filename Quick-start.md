@@ -54,7 +54,8 @@ in [Build and flash](Build-and-flash).
    ```
 
 `vm.runStatic(class, method)` calls a static no-argument method (`setup()`, `loop()`); an uncaught
-exception is printed through the VM's output (the Serial port on a device) and cleared. An uncaught exception that
+exception is printed through the VM's output (the Serial port on a device) and cleared. A method that cannot be run at all (its class
+or method is missing) is printed the same way, with the reason from `lastError()`. An uncaught exception that
 ends another thread is reported to the logger instead (see [Diagnostics](#diagnostics)).
 
 Examples: `examples/HelloJava` (Java blink with the Arduino API), `examples/Sensors` (analog input,
@@ -84,6 +85,8 @@ Failures that the Java program does not see as exceptions are reported in two wa
     // ...
   }
   ```
+
+  The examples install `TinyJVM::logging::serialSink`, which writes the messages to `Serial`.
 
   Only errors are compiled in by default. `TJVM_LOG_LEVEL` in the build flags sets the level: `0` nothing,
   `1` errors, `2` warnings, `3` info, `4` debug. A message above the level is not formatted. A message is cut to

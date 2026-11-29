@@ -82,9 +82,16 @@ The NanoServer sketch joins a WiFi network on the ESP32. Set `WIFI_SSID` and `WI
 
 ## Size limits
 
-The compiled sketch must fit in the board's application partition. The ESP32-S3 partition of the default
-scheme is 1.3 MB. NanoServer's class data is about 0.9 MB (558 classes), so it fits that partition, with the
-program and the firmware on top (see [HTTP server](Networking) and [Potential improvements](Potential-improvements)).
+The compiled sketch must fit in the board's application partition. The default ESP32-S3 scheme gives the application
+1.3 MB, which is too small for NanoServer: its 558 classes are 0.9 MB, and the WiFi and networking libraries of the
+firmware take the rest (about 2.1 MB in all). Compile it with the `huge_app` scheme, which gives 3 MB:
+
+```sh
+java tools/Tools.java sketches NanoServer --compile esp32:esp32:esp32s3:PartitionScheme=huge_app
+```
+
+The `huge_app` scheme has no room for over-the-air updates. See [HTTP server](Networking) and
+[Potential improvements](Potential-improvements).
 
 ## Troubleshooting
 
