@@ -99,4 +99,4 @@ or swap variants), with `/sd/work` as the working directory. The output was comp
 
 The whole run takes about 200 s. The free memory is the same after every test (8.29 MB of PSRAM, 301 KB of internal
 RAM), and the C stack of the loop task needed at most 7.5 KB (see [Memory](Memory)). The examples ran on the same
-board too, including NanoServer over WiFi and the tinyjvm.gui demos (see [Desktop GUI](Desktop-GUI)).
+board too, including NanoServer over WiFi and the tinyjvm.gui demos (see [GUI](GUI)).

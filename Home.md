@@ -13,8 +13,7 @@ TinyJVM is a small, header-only Java bytecode interpreter for microcontrollers. 
 - [Hardware](Hardware) - Binding C++ functions to Java `native` methods, the Arduino API (pins, PWM, SPI, I2C, `delay()`) and audio output
 - [Networking](Networking) - java.net on the BSD sockets or the Arduino network classes, the NanoHTTPD server on the host and TLS
 - [Supported Java](Supported-Java) - Supported Java packages and language features, green threads and the third-party libraries that run on TinyJVM
-- [GUI (tinyjvm.gui, desktop and ESP32-S3)](Desktop-GUI) - Widgets written in Java on a small C++ device layer, the launcher, the file dialog and WiFi
-- [GUI elements](GUI-elements) - Every widget, icon and layout of tinyjvm.gui, with a picture
+- [GUI (tinyjvm.gui)](GUI) - Material Design widgets written in Java, each with a picture, on a small C++ device layer; desktop and ESP32-S3
 - [Tests](Tests) - The host test suite (CTest), and the test runs on an ESP32-S3
 - [Java class library](Java-class-library) - The embedded Java class library
 - [Potential improvements](Potential-improvements) - Known limits and the changes that would address them

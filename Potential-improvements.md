@@ -50,7 +50,7 @@ taken (16-byte constant pool entries, and the strings once per VM). Log4j Core w
 ## GUI (tinyjvm.gui)
 
 The widgets and layouts of [TinyMaterialDesign](https://github.com/pschatzmann/TinyMaterialDesign) are ported (see
-[GUI elements](GUI-elements)). Not ported:
+[GUI elements](GUI)). Not ported:
 
 - **Themes**: the colors are the Material 3 baseline light scheme (`Colors`); TinyMaterialDesign's color schemes,
   seed colors and dark mode are not available.
