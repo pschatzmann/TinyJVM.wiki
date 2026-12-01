@@ -9,8 +9,12 @@
 - Primitive arrays, reference arrays, multi-dimensional arrays
 - Built-in classes: `Object`, `String` (including `format`, `matches` and the charset overloads), `StringBuilder`,
   `System` (`out`, `err`, `arraycopy`, `currentTimeMillis`, `nanoTime`, `identityHashCode`), `PrintStream`,
-  `Math` (subset, including `nextUp`, `nextDown` and `nextAfter`), `Class` (names, reflection queries, `forName`, `cast`), `Thread.sleep`, `Runnable`, and the
+  `Math` (subset, including `nextUp`, `nextDown`, `nextAfter`, `toRadians` and `toDegrees`), `Class` (names, reflection queries, `forName`, `cast`), `Thread.sleep`, `Runnable`, and the
   common exception classes
+- `System.currentTimeMillis` is the time of day (milliseconds since 1970) on the host, the ESP32 and the
+  Arduino-Emulator. On an ESP32 the clock starts at 1970 at boot and is correct once it is set (SNTP, an RTC), so a
+  program can tell a valid time from one before 2001. On other Arduino cores, which have no clock, it is the time
+  since the start.
 
 Reflection: `Class.getDeclaredFields/Methods/Constructors`, `getField`, `getMethod`, `getConstructor`
 and their `getDeclared*` forms, `Field.get/set` (with the primitive accessors), `Method.invoke`,

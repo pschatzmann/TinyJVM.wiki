@@ -44,6 +44,23 @@ taken (16-byte constant pool entries, and the strings once per VM). Log4j Core w
 - `java.text.Normalizer` handles only ASCII text, so a non-ASCII SCRAM password fails (see [Tested libraries](Supported-Java)).
 - The Arduino network backend applies no socket options, and binds the wildcard address only (see
   [Networking](Networking)).
+- `Double.toString` and string concatenation print a `double` with at most 15 significant digits, where the JDK prints
+  the shortest text that reads back as the same value (up to 17), e.g. `3.14159265358979` for `Math.PI`.
+
+## GUI (tinyjvm.gui)
+
+The widgets and layouts of [TinyMaterialDesign](https://github.com/pschatzmann/TinyMaterialDesign) are ported (see
+[GUI elements](GUI-elements)). Not ported:
+
+- **Themes**: the colors are the Material 3 baseline light scheme (`Colors`); TinyMaterialDesign's color schemes,
+  seed colors and dark mode are not available.
+- **Virtualized lists**: `ScrollContainer` keeps every item as a widget; TinyMaterialDesign can create the items of
+  a long list on demand while it scrolls.
+- **App, Screen and Page**: the structure of a TinyMaterialDesign program (pages with a navigator, fixed widgets
+  over a scrolling screen) maps to `Gui.run`, `Gui.show` and `Gui.setOverlay` here, not to classes of their own.
+- **LineChart**: several series and a rolling window of the last values are supported; TinyMaterialDesign's
+  reference lines (thresholds), gaps for missing values and fixed value scales are not.
+- The fonts are three sizes of one typeface (body, title, headline).
 
 ## Build and test
 

@@ -1,6 +1,7 @@
 `tinyjvm.gui` is a small widget toolkit written in Java. The widgets, their layout, their state and their
 events are Java (`lib/java/tinyjvm/gui`). The C++ side is a thin device layer. The same sketch runs on the
 desktop (an SDL window) and on an ESP32-S3 with a touch display; only the board declaration differs.
+[GUI elements](GUI-elements) shows every widget, icon and layout with a picture.
 
 | Part | Where | What it does |
 |------|-------|--------------|
@@ -67,9 +68,12 @@ java tools/Tools.java sketches UiDemo \
 
 ## The demos
 
-`Launcher` is the menu: a button per demo, and a home button (×) in the top right corner of each demo to come back.
+`Launcher` is the menu: a status bar at the top (the time, and the state and strength of the demos' WiFi), a button
+per demo, and a home button (×) in the top right corner of each demo to come back. The home button is an overlay
+(`Gui.setOverlay(widget)`): it stays over every screen of a demo, also when the demo changes its screens.
 `Gui.run(root)` called while the frame loop runs (from a click handler) replaces the screen and returns, so a
-demo's `main()` works both from the launcher and on its own. `Gui.show(root)` switches the screen directly.
+demo's `main()` works both from the launcher and on its own. `Gui.show(root)` switches the screen directly, and
+`Gui.render(root)` draws one frame without the loop (for screenshots and tests).
 
 | Demo | What it shows |
 |------|---------------|
@@ -78,12 +82,35 @@ demo's `main()` works both from the launcher and on its own. `Gui.show(root)` sw
 | `Showcase4` | the text inputs and the on-screen keyboard |
 | `WifiDemo` | the WiFi login page |
 | `FileDemo` | the file dialog |
+| `Elements` | every element on a page of its own (56 pages): swipe, or tap `<` and `>` |
+| `ElementShots` | not in the menu: saves a picture of each page of `Elements` (`TJVM_MAIN=ElementShots`), see [GUI elements](GUI-elements) |
 
 Widgets: Button, Label, Switch, Checkbox, RadioButton with RadioGroup, Slider, Divider, Card,
 LinearProgressIndicator, CircularProgressIndicator, Badge, Chip, AppBar, FloatingActionButton, ListItem,
-SegmentedButton, TabBar, Snackbar, Dialog, IconButton, NavigationBar, LineChart, Banner, Tooltip, Menu,
-SliderRow, SwitchRow, RadioRow, Drawer, BottomSheet, MediaCard, Carousel, TextField, TextArea, SearchBar, Keyboard,
-FileDialog, WifiLoginPage.
+SegmentedButton, TabBar, Snackbar, Dialog, IconButton, NavigationBar, NavigationRail, LineChart, Banner, Tooltip, Menu,
+SliderRow, SwitchRow, RadioRow, KeyValueRow, Drawer, BottomSheet, MediaCard, Carousel, ScrollContainer, StatTile,
+StatusBar, TextBlock, TextField, TextArea, SearchBar, TimeField, TimeKeypad, Keyboard, GestureArea, FileDialog,
+WifiLoginPage. Layouts: LinearLayout, GridLayout, FlowLayout, SplitLayout, TableLayout, AnchorLayout, StackLayout,
+RadialLayout. The widgets and layouts are those of
+[TinyMaterialDesign](https://github.com/pschatzmann/TinyMaterialDesign), with the same names.
+
+- **Layouts**: calculators, not widgets: they compute `Bounds` (a rectangle), which a widget takes with
+  `setBounds(bounds)`. For example `new LinearLayout(area, LinearLayout.HORIZONTAL, 8).itemRect(1, 3)` is the second of
+  three equal items, and `new AnchorLayout(screen, 16).rect(AnchorLayout.BOTTOM_RIGHT, 56, 56)` the place of a
+  floating action button.
+- **Icons**: `Icons.draw(name, x, y, w, h, color, thickness)` draws one of 14 icons (`check`, `close`, `plus`, `menu`,
+  `search`, `bell`, `lock`, `bluetooth`, ...), and `signalBars`, `wifiStrength` and `battery` show a value. `IconButton`,
+  `NavigationBar` (`addDestination(icon, label)`) and `NavigationRail` take the icon names.
+- **ScrollContainer**: content taller than its area scrolls by a drag, with a scroll bar. A drag that starts on a
+  widget scrolls, a touch that does not move is a tap on the widget; a widget that follows drags itself (a slider, a
+  carousel; `wantsDrag()`) keeps them.
+- **StatusBar**: the time (`StatusClock`, a `SimpleDateFormat` pattern; empty or a placeholder until the device's clock
+  is set), Bluetooth, WiFi strength and the battery, and more items with `addLeft`/`addRight` (`StatusIconItem`, or a
+  `StatusBarItem` of your own).
+- **TimeField** and **TimeKeypad**: a time of day (24 hours); the keypad fades the keys that cannot give a valid time.
+- **GestureArea**: reports taps, long presses and horizontal swipes (left: next, right: previous) of an area.
+- **Canvas**: besides rectangles and text, `line`, `circle`, `fillCircle` and `arc`, and `screenshot(path, x, y, w, h)`,
+  which writes a rectangle of the last frame as a BMP file through the VM's file system (on the device, to the card).
 
 - **Keyboard**: three layouts. Letters with `shift` (one capital) and `?123`; the digits and common symbols with
   `#+=`; the other symbols. `ABC` goes back to the letters. Together they have every printable ASCII character.
